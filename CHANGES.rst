@@ -1,3 +1,11 @@
+Unreleased
+----------
+
+New Features
+^^^^^^^^^^^^
+
+- Added support for writing ``Spectrum`` objects to ECSV files. [#1357]
+
 2.5.0 (2026-11-30)
 ------------------
 
