@@ -1,3 +1,14 @@
+2.5.1 (unreleased)
+------------------
+
+Bug Fixes
+^^^^^^^^^
+
+- ``FluxConservingResampler`` now uses the spectral axis specified by
+  ``Spectrum.spectral_axis_index`` when resampling multidimensional flux and
+  uncertainties. Depending on the array shape, the resampler could previously
+  mix flux between spatial positions or raise an exception.
+
 2.5.0 (2026-11-30)
 ------------------
 

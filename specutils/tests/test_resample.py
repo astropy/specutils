@@ -133,6 +133,43 @@ def test_multi_dim_spectrum():
                                  [5.44217687, 5.44217687, 5.44217687, 5.44217687]]))
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("with_uncertainty", [True, False])
+@pytest.mark.parametrize("fill", ["zero_fill", "nan_fill"])
+def test_fluxconserving_independent_spectra(axis, with_uncertainty, fill):
+    # The line is in only one spatial channel, even when both axes have length 4.
+    data = np.zeros((4, 4))
+    data[1, 1] = 8
+    flux = np.moveaxis(data, 0, axis) * u.Jy
+    unc = StdDevUncertainty(np.ones(flux.shape)) if with_uncertainty else None
+    spec = Spectrum(flux=flux, spectral_axis=np.arange(500, 504) * u.nm,
+                    uncertainty=unc, spectral_axis_index=axis)
+    target = [500.5, 501, 501.5, 502] * u.nm
+    result = FluxConservingResampler(extrapolation_treatment=fill)(spec, target)
+    expected = np.zeros_like(data)
+    expected[:, 1] = [4, 8, 4, 0]
+    assert_quantity_allclose(np.moveaxis(result.flux, axis, 0), expected * u.Jy)
+    assert result.spectral_axis_index == axis
+    if with_uncertainty:
+        expected_ivar = np.broadcast_to([[2], [1], [2], [1]], data.shape)
+        np.testing.assert_allclose(np.moveaxis(result.uncertainty.array, axis, 0),
+                                   expected_ivar)
+    else:
+        assert result.uncertainty is None
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_fluxconserving_explicit_edges(step):
+    edges = np.array([0, 1, 3, 6, 10])[::step] * u.nm
+    flux = np.array([0, 10, 20, 30])[::step] * u.Jy
+    spec = Spectrum(spectral_axis=SpectralAxis(edges, bin_specification='edges'), flux=flux)
+    out_edges = np.array([-1, 0, 2, 5, 10, 12])[::step] * u.nm
+    target = SpectralAxis(out_edges, bin_specification='edges')
+    result = FluxConservingResampler(extrapolation_treatment='truncate')(spec, target)
+    assert_quantity_allclose(result.flux, np.array([5, 50/3, 28])[::step] * u.Jy)
+    assert_quantity_allclose(result.spectral_axis.bin_edges, out_edges[1:-1])
+
+
 def test_expanded_grid_interp_linear():
     """
     New dispersion axis has more bins then input dispersion axis

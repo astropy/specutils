@@ -107,51 +107,34 @@ class FluxConservingResampler(ResamplerBase):
 
         fill_val = np.nan  # bin_edges=nan_fill case
         if self.extrapolation_treatment == 'zero_fill':
-            fill_val = 0
+            fill_val = 0.0
 
         # get bin edges from centers
         input_bin_edges = input_bin_centers.bin_edges.value
         output_bin_edges = output_bin_centers.bin_edges.value
 
-        # create array of output fluxes and errors to be returned
-        output_fluxes = np.zeros(shape=len(output_bin_centers)) * input_bin_fluxes.unit
-        output_errs = None
-        if errs is not None:
-            output_errs = np.zeros(shape=len(output_bin_centers))
-
-        # first, figure out what output bins cover wavelengths outside the span of
-        # input bins. these bins should have fluxes set to nan (or whatever the
-        # fill val is.) and can be skipped
-        min_idx = 0
-        max_idx = None
-
-        low_out_of_range = np.where(output_bin_edges <= input_bin_edges[0])[0]
-        if len(low_out_of_range) > 0:  # if any bins below wavelength range
-            min_idx = low_out_of_range[-1]  # This doesn't need +1 because bin_edges has len+1 compared to output_fluxes
-            output_fluxes[:min_idx] = fill_val
+        # The overlap sweep walks both grids in increasing coordinate order.
+        if input_bin_edges[0] > input_bin_edges[-1]:
+            input_bin_edges = input_bin_edges[::-1]
+            input_bin_fluxes = input_bin_fluxes[..., ::-1]
             if errs is not None:
-                output_errs[:min_idx] = fill_val
+                errs = errs[..., ::-1]
+        reverse_output = output_bin_edges[0] > output_bin_edges[-1]
+        if reverse_output:
+            output_bin_edges = output_bin_edges[::-1]
 
-        high_out_of_range = np.where(output_bin_edges > input_bin_edges[-1])[0]
-        if len(high_out_of_range) > 0:
-            max_idx = high_out_of_range[0] - 1
-            output_fluxes[max_idx:] = fill_val
-            if errs is not None:
-                output_errs[max_idx:] = fill_val
+        output_shape = input_bin_fluxes.shape[:-1] + (len(output_bin_centers),)
+        output_fluxes = np.full(output_shape, fill_val) * input_bin_fluxes.unit
+        output_errs = None if errs is None else np.full(output_shape, fill_val)
 
-        clipped_output_centers = output_bin_centers[min_idx:max_idx]
-
-        # find the index of the first input bin that intersects the first
-        # in-range output bin.
-        first_output_edge = output_bin_edges[min_idx]
-
-        idx_last_overlapping_bin = np.where(input_bin_edges[1:] > first_output_edge)[0][0]
-
-        # iterate over each output bin in wavelength range of input bins
-        for i, output_bin in enumerate(clipped_output_centers):
-
-            i = i + min_idx  # index in orig, unclipped array
-
+        # Retain the existing boundary convention: visit a bin when its right
+        # edge is above the input minimum and no higher than the input maximum.
+        first_out, stop_out = np.searchsorted(output_bin_edges[1:],
+                                              input_bin_edges[[0, -1]], side="right")
+        if first_out < stop_out:
+            idx_last_overlapping_bin = np.searchsorted(input_bin_edges[1:],
+                                                       output_bin_edges[first_out], side="right")
+        for i in range(first_out, stop_out):
             bin_start, bin_stop = output_bin_edges[i], output_bin_edges[i+1]
 
             # the first at least partially overlapping bin was determined in the
@@ -176,42 +159,30 @@ class FluxConservingResampler(ResamplerBase):
             # if only one input bin covers this output bin
             # flux_j=p_ij*w_i*f_i/p_ij*w_i = f_i - f_j=f_i, err_j=err_i
             if final_bin == first_bin:
-                output_fluxes[i] = input_bin_fluxes[first_bin]
+                output_fluxes[..., i] = input_bin_fluxes[..., first_bin]
                 if errs is not None:
-                    output_errs[i] = errs[first_bin]
+                    output_errs[..., i] = errs[..., first_bin]
 
             # otherwise, figure out the contribution from each overlapping
             # input bin to calculate the final flux in the output bin.
             else:
-                # the first edges of each overlapping input bin
                 first_edges = input_bin_edges[first_bin:final_bin+1]
-                # the final edges of each overlapping input bin
                 second_edges = input_bin_edges[first_bin+1:final_bin+2]
-
-                # to calculate the overlap area, of input on output, we
-                # want to only deal with input bin's leading edges if they are
-                # inside the output bin. otherwise, they are bounded by the
-                # output bin edges. temporarily set the last edges to the output
-                # bin bounds and then reset them at the end
-                first_edges_orig_first = first_edges[0]
-                first_edges[0] = bin_start
-                second_edges_orig_last = second_edges[-1]
-                second_edges[-1] = bin_stop
-
                 p_ij = second_edges - first_edges
-
-                # reset back
-                first_edges[0] = first_edges_orig_first
-                second_edges[-1] = second_edges_orig_last
+                p_ij[0] = second_edges[0] - bin_start
+                p_ij[-1] = bin_stop - first_edges[-1]
 
                 sum_pij = np.sum(p_ij)
 
-                final_flux = (np.sum(input_bin_fluxes[first_bin:final_bin+1] * p_ij)) / sum_pij
-                output_fluxes[i] = final_flux
-
+                bins = slice(first_bin, final_bin + 1)
+                output_fluxes[..., i] = np.sum(input_bin_fluxes[..., bins] * p_ij, axis=-1) / sum_pij
                 if errs is not None:
-                    output_errs[i] = np.sum((errs[first_bin:final_bin+1] * p_ij**2)) / (sum_pij**2)
+                    output_errs[..., i] = np.sum(errs[..., bins] * p_ij**2, axis=-1) / sum_pij**2
 
+        if reverse_output:
+            output_fluxes = output_fluxes[..., ::-1]
+            if errs is not None:
+                output_errs = output_errs[..., ::-1]
         if errs is not None:
             output_errs = InverseVariance(np.reciprocal(output_errs))
 
@@ -252,57 +223,41 @@ class FluxConservingResampler(ResamplerBase):
             pixel_uncer = None
 
         # convert unit
-        orig_axis_in_fin = orig_spectrum.spectral_axis.to(fin_spec_axis.unit)
+        orig_axis_in_fin = orig_spectrum.spectral_axis
+        if orig_axis_in_fin.unit != fin_spec_axis.unit:
+            orig_axis_in_fin = orig_axis_in_fin.to(fin_spec_axis.unit)
 
-        # handle multi dimensional flux inputs
-        if orig_spectrum.flux.ndim >= 2:
-
-            # the output fluxes and errs should have the same shape as the input
-            # except for the last axis, which should be the size of the new
-            # spectral axis
-            new_shape = tuple(list(orig_spectrum.shape[0:-1]) +
-                              [len(fin_spec_axis)])
-
-            # make output matricies
-            output_fluxes = np.zeros(shape=new_shape)
-            output_errs = np.zeros(shape=new_shape)
-
-            for index, row in np.ndenumerate(orig_spectrum.flux[..., 0]):
-
-                orig_fluxes = orig_spectrum.flux[index]
-                orig_uncer = pixel_uncer[index]
-
-                new_f, new_e = self._fluxc_resample(input_bin_centers=orig_axis_in_fin,
-                                                    output_bin_centers=fin_spec_axis,
-                                                    input_bin_fluxes=orig_fluxes,
-                                                    errs=orig_uncer)
-                output_fluxes[index] = new_f
-                output_errs[index] = new_e.array
-
-            new_errs = InverseVariance(output_errs)
-
-        else:
-            # calculate new fluxes and errors
-            output_fluxes, new_errs = self._fluxc_resample(input_bin_centers=orig_axis_in_fin,
-                                                           output_bin_centers=fin_spec_axis,
-                                                           input_bin_fluxes=orig_spectrum.flux,
-                                                           errs=pixel_uncer)
-
-        output_fluxes = output_fluxes << orig_spectrum.flux.unit
-        fin_spec_axis = np.array(fin_spec_axis) << orig_spectrum.spectral_axis.unit
+        # Apply the overlap weights only along the declared spectral axis.
+        axis = orig_spectrum.spectral_axis_index
+        flux = np.moveaxis(orig_spectrum.flux, axis, -1)
+        if pixel_uncer is not None:
+            pixel_uncer = np.moveaxis(pixel_uncer, axis, -1)
+        output_fluxes, new_errs = self._fluxc_resample(orig_axis_in_fin, fin_spec_axis,
+                                                      flux, pixel_uncer)
 
         if self.extrapolation_treatment == 'truncate':
-            fin_spec_axis = fin_spec_axis[np.where(~np.isnan(output_fluxes))]
+            # All spatial positions share the same output wavelength grid.
+            spatial_axes = tuple(range(output_fluxes.ndim - 1))
+            keep = np.any(~np.isnan(output_fluxes), axis=spatial_axes)
+            if not np.all(keep):
+                # Preserve explicit boundaries when trimming a contiguous grid.
+                idx = np.flatnonzero(keep)
+                if (idx.size and hasattr(fin_spec_axis, '_bin_edges') and
+                        idx[-1] - idx[0] + 1 == idx.size):
+                    edges = fin_spec_axis.bin_edges[idx[0]:idx[-1] + 2]
+                    fin_spec_axis = SpectralAxis(edges, bin_specification="edges")
+                else:
+                    fin_spec_axis = fin_spec_axis[keep]
+            output_fluxes = output_fluxes[..., keep]
             if new_errs is not None:
-                new_errs = new_errs[np.where(~np.isnan(output_fluxes))]
-            output_fluxes = output_fluxes[np.where(~np.isnan(output_fluxes))]
+                new_errs = new_errs[..., keep]
 
-        resampled_spectrum = Spectrum(flux=output_fluxes,
-                                        spectral_axis=fin_spec_axis,
-                                        uncertainty=new_errs,
-                                        spectral_axis_index = orig_spectrum.spectral_axis_index)
+        output_fluxes = np.moveaxis(output_fluxes, -1, axis)
+        if new_errs is not None:
+            new_errs = InverseVariance(np.moveaxis(new_errs.array, -1, axis))
 
-        return resampled_spectrum
+        return Spectrum(flux=output_fluxes, spectral_axis=fin_spec_axis,
+                        uncertainty=new_errs, spectral_axis_index=axis)
 
 
 class LinearInterpolatedResampler(ResamplerBase):
