@@ -1,5 +1,7 @@
 import os
 
+import numpy as np
+
 from astropy.nddata import StdDevUncertainty
 from astropy.table import Table
 import astropy.units as u
@@ -24,6 +26,7 @@ def generic_ecsv(file_name, column_mapping=None, **kwargs):
     The ECSV columns must have units, as `generic_spectrum_from_table_loader`
     depends on this to determine the meaning of the columns.  For manual
     control over the column to spectrum mapping, use the ASCII loader.
+    Multidimensional spectra are returned with the spectral axis last.
 
     Parameters
     ----------
@@ -47,9 +50,9 @@ def generic_ecsv(file_name, column_mapping=None, **kwargs):
     table = Table.read(file_name, format='ascii.ecsv')
 
     if column_mapping is None:
-        return generic_spectrum_from_table(table)
+        return generic_spectrum_from_table(table, spectral_axis_index=-1)
 
-    return spectrum_from_column_mapping(table, column_mapping)
+    return spectrum_from_column_mapping(table, column_mapping, spectral_axis_index=-1)
 
 
 @custom_writer("ECSV")
@@ -86,12 +89,11 @@ def generic_ecsv_writer(spectrum, file_name, **kwargs):
         columns.append(spectrum.mask)
         colnames.append("mask")
 
-    # Astropy tables store the spectral coordinate along the row axis. Match
-    # the tabular FITS writer by moving the spectral dimension to the front for
-    # multidimensional flux, uncertainty, and mask arrays.
+    # Move the spectral axis last before transposing to match the existing
+    # tabular convention, with spectral coordinates along the row axis.
     for index in range(1, len(columns)):
         if columns[index].ndim > 1:
-            columns[index] = columns[index].T
+            columns[index] = np.moveaxis(columns[index], spectrum.spectral_axis_index, -1).T
 
     # ECSV metadata must be YAML-serializable. Converting a FITS Header to a
     # plain dict preserves its values while matching the reader's convention of

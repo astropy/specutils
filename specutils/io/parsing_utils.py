@@ -52,7 +52,8 @@ def read_fileobj_or_hdulist(*args, **kwargs):
                 hdulist.close()
 
 
-def spectrum_from_column_mapping(table, column_mapping, wcs=None, verbose=False):
+def spectrum_from_column_mapping(table, column_mapping, wcs=None, verbose=False,
+                                 spectral_axis_index=None):
     """
     Given a table and a mapping of the table column names to attributes
     on the Spectrum object, parse the information into a Spectrum.
@@ -78,6 +79,10 @@ def spectrum_from_column_mapping(table, column_mapping, wcs=None, verbose=False)
 
     verbose : bool
         Print extra info.
+
+    spectral_axis_index : int, optional
+        Spectral axis index in the resulting Spectrum, after transposing the
+        table columns. If None, let Spectrum determine the index.
 
     Returns
     -------
@@ -135,10 +140,11 @@ def spectrum_from_column_mapping(table, column_mapping, wcs=None, verbose=False)
         spec_kwargs['uncertainty'] = StdDevUncertainty(
             spec_kwargs.get('uncertainty'))
 
-    return Spectrum(**spec_kwargs, wcs=wcs, meta={'header': table.meta})
+    return Spectrum(**spec_kwargs, wcs=wcs, meta={'header': table.meta},
+                    spectral_axis_index=spectral_axis_index)
 
 
-def generic_spectrum_from_table(table, wcs=None):
+def generic_spectrum_from_table(table, wcs=None, spectral_axis_index=None):
     """
     Load spectrum from an Astropy table into a Spectrum object.
     Uses the following logic to figure out which column is which:
@@ -161,6 +167,9 @@ def generic_spectrum_from_table(table, wcs=None):
     wcs : :class:`~astropy.wcs.WCS`
         A FITS WCS object. If this is present, the machinery will fall back
         and default to using the ``wcs`` to find the dispersion information.
+    spectral_axis_index : int, optional
+        Spectral axis index in the resulting Spectrum, after transposing the
+        table columns. If None, let Spectrum determine the index.
 
     Returns
     -------
@@ -297,7 +306,7 @@ def generic_spectrum_from_table(table, wcs=None):
         # For > 1D spectral axis transpose to row-major format and return SpectrumCollection
         spectrum = Spectrum(flux=flux, spectral_axis=spectral_axis,
                               uncertainty=err, meta={'header': table.meta}, wcs=wcs,
-                              mask=mask)
+                              mask=mask, spectral_axis_index=spectral_axis_index)
 
     return spectrum
 
