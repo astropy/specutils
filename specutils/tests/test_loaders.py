@@ -1544,8 +1544,10 @@ def test_spectrum_list_2dfgrs_multiple(remote_data_path):
         assert len(specs) == 2
 
 
-def test_sdss_wcs_handler():
+@pytest.mark.parametrize("reference_pixel", [0, 1, 3])
+def test_sdss_wcs_handler(reference_pixel):
     sdss_wcs = WCS(naxis=2)
+    sdss_wcs.wcs.crpix[0] = reference_pixel
     sdss_wcs.wcs.crval[0] = 3.57880000000000E+00
     sdss_wcs.wcs.cd = [[1.00000000000000E-04, 0], [0, 1]]
     sdss_wcs.wcs.cunit[0] = u.Unit('Angstrom')
