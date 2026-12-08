@@ -9,7 +9,7 @@ Release Instructions
 2. Pull a fresh copy of the main branch from GitHub down to your local machine.
 3. Update the Changelog - Move the filled out changelog headers from unreleased to a new released section with release version number.
 4. Make a commit with this change and push to main, if you have permission, otherwise open a PR to main.
-5. Go to `Releases on GitHub <https://github.com/spacetelescope/jdaviz/releases>`_
+5. Go to `Releases on GitHub <https://github.com/astropy/specutils/releases>`_
    and `create a new GitHub release <https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository>`_
    targeting ``main``, and give it a new ``vX.Y.Z`` tag (do not choose any existing tags).
    Copy the relevant section from CHANGES.rst into the release notes section and clean up
