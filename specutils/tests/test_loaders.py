@@ -223,7 +223,10 @@ def test_sdss_spspec(tmp_path):
         spec = Spectrum.read(response, format="SDSS-I/II spSpec")
         assert isinstance(spec, Spectrum)
         assert spec.flux.size > 0
-        assert (spec.wavelength[0] / u.AA).value == pytest.approx(3799.268615)
+        header = spec.meta['header']
+        pixels = np.arange(header['NAXIS1'])
+        expected = 10 ** (header['COEFF0'] + header['COEFF1'] * pixels) * u.AA
+        assert quantity_allclose(spec.wavelength, expected, rtol=1e-10)
 
     file_path = str(tmp_path / sp_pattern)
     with urllib.request.urlopen(url) as response:
