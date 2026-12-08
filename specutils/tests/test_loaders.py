@@ -325,6 +325,7 @@ def test_sdss_compressed(compress, tmp_path):
 def test_sdss_spplate(tmp_path):
     """Test loading of multi-object spectrum from SDSS `spPlate` format FITS file.
     """
+    plate_url = 'https://das.sdss.org/spectro/2d_26/0273/spPlate-0273-51957.fits'
     with urllib.request.urlopen('https://das.sdss.org/spectro/1d_26/0273/1d/spSpec-51957-0273-016.fit') as response:
         # Read reference spectrum from open file object
         with warnings.catch_warnings():
@@ -334,7 +335,7 @@ def test_sdss_spplate(tmp_path):
         assert spec.flux.size > 0
         specid = spec.meta['header']['FIBERID']
 
-    with urllib.request.urlopen('https://dr8.sdss.org/sas/dr8/sdss/spectro/redux/26/0273/spPlate-0273-51957.fits') as response:
+    with urllib.request.urlopen(plate_url) as response:
         # Read "plate" spectrum with 2D flux array from open file object
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', FITSFixedWarning)
@@ -346,7 +347,7 @@ def test_sdss_spplate(tmp_path):
         assert quantity_allclose(spec.flux, plate.flux[specid-1])
 
     file_path = str(tmp_path / 'spPlate-0273-51957.fits')
-    with urllib.request.urlopen('https://dr8.sdss.org/sas/dr8/sdss/spectro/redux/26/0273/spPlate-0273-51957.fits') as response:
+    with urllib.request.urlopen(plate_url) as response:
         with open(file_path , 'wb') as tmp_file:
             shutil.copyfileobj(response, tmp_file)
 
