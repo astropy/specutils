@@ -601,3 +601,45 @@ def test_spectral_axis_direction():
     wave = [3, 2, 1] * u.nm
     spec1d = Spectrum(spectral_axis=wave, flux=flux)
     assert spec1d.spectral_axis_direction == 'decreasing'
+
+
+def test_copy_constructor_with_overrides():
+    orig = Spectrum(
+        spectral_axis=np.array([100.0, 200.0, 300.0]) * u.AA,
+        flux=np.array([1.0, 2.0, 3.0]) * u.Jy,
+        uncertainty=StdDevUncertainty(np.array([0.1, 0.2, 0.3]) * u.Jy),
+        mask=np.array([False, True, False]),
+        meta={"obs": "test"},
+        rest_value=6562.8 * u.AA,
+    )
+
+    shifted = Spectrum(orig, spectral_axis=orig.spectral_axis + 10 * u.AA)
+    assert_allclose(shifted.spectral_axis.to_value(u.AA), [110.0, 210.0, 310.0])
+    assert_allclose(orig.spectral_axis.to_value(u.AA), [100.0, 200.0, 300.0])
+    assert_allclose(shifted.flux.to_value(u.Jy), [1.0, 2.0, 3.0])
+    assert_allclose(shifted.uncertainty.array, [0.1, 0.2, 0.3])
+    assert np.array_equal(shifted.mask, [False, True, False])
+    assert shifted.meta == {"obs": "test"}
+    assert shifted.rest_value == 6562.8 * u.AA
+    # Newly generated WCS matches the shifted spectral axis.
+    assert_allclose(
+        shifted.wcs.pixel_to_world([0, 1, 2]).to_value(u.AA),
+        [110.0, 210.0, 310.0],
+    )
+
+    # Overriding meta or mask preserves spectral axis and does not mutate original.
+    retagged = Spectrum(
+        orig,
+        meta={"obs": "updated"},
+        mask=np.array([True, False, False]),
+    )
+    assert_allclose(retagged.spectral_axis.to_value(u.AA), [100.0, 200.0, 300.0])
+    assert retagged.meta == {"obs": "updated"}
+    assert orig.meta == {"obs": "test"}
+    assert np.array_equal(retagged.mask, [True, False, False])
+
+    # Overriding redshift recomputes SpectralAxis while preserving flux and rest_value.
+    redshifted = Spectrum(orig, redshift=0.2)
+    assert_allclose(redshifted.redshift, 0.2)
+    assert redshifted.rest_value == 6562.8 * u.AA
+    assert_allclose(redshifted.flux.to_value(u.Jy), [1.0, 2.0, 3.0])

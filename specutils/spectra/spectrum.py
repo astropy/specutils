@@ -87,23 +87,7 @@ class Spectrum(OneDSpectrumMixin, RedshiftMixin, NDCube, NDIOMixin, NDArithmetic
                  move_spectral_axis=None, **kwargs):
 
         if spectral_axis_index == -1:
-            spectral_axis_index = flux.ndim - 1
-
-        # If the flux (data) argument is already a Spectrum (as it would
-        # be for internal arithmetic operations), avoid setup entirely.
-        if isinstance(flux, Spectrum):
-            self._spectral_axis_index = flux.spectral_axis_index
-            self._spectral_axis = flux.spectral_axis
-            super().__init__(flux)
-            return
-
-        self._spectral_axis_index = spectral_axis_index
-        # Might as well handle this right away
-        if spectral_axis_index is None and flux is not None:
-            if flux.ndim == 1:
-                self._spectral_axis_index = 0
-        elif flux is None:
-            self._spectral_axis_index = 0
+            spectral_axis_index = len(flux.shape) - 1
 
         # Check for pre-defined entries in the kwargs dictionary.
         unknown_kwargs = set(kwargs).difference(
@@ -113,6 +97,73 @@ class Spectrum(OneDSpectrumMixin, RedshiftMixin, NDCube, NDIOMixin, NDArithmetic
         if len(unknown_kwargs) > 0:
             raise ValueError("Initializer contains unknown arguments(s): {}."
                              "".format(', '.join(map(str, unknown_kwargs))))
+
+        has_overrides = any(
+            arg is not None
+            for arg in (
+                spectral_axis,
+                spectral_axis_index,
+                wcs,
+                velocity_convention,
+                rest_value,
+                redshift,
+                radial_velocity,
+                bin_specification,
+                move_spectral_axis,
+            )
+        ) or bool(kwargs)
+
+        # If the flux (data) argument is already a Spectrum (as it would
+        # be for internal arithmetic operations) with no overrides, avoid setup.
+        if isinstance(flux, Spectrum):
+            if not has_overrides:
+                self._spectral_axis_index = flux.spectral_axis_index
+                self._spectral_axis = flux.spectral_axis
+                super().__init__(flux)
+                return
+
+            orig = flux
+            flux = orig.flux
+            if spectral_axis_index is None:
+                spectral_axis_index = orig.spectral_axis_index
+            velocity_overridden = any(
+                x is not None
+                for x in (velocity_convention, rest_value, redshift, radial_velocity)
+            )
+            if wcs is None and spectral_axis is None:
+                if velocity_overridden:
+                    spectral_axis = orig.spectral_axis.quantity
+                else:
+                    wcs = deepcopy(orig.wcs)
+                    spectral_axis = deepcopy(orig.spectral_axis)
+            if velocity_convention is None:
+                velocity_convention = orig.velocity_convention
+            if rest_value is None and not isinstance(spectral_axis, SpectralAxis):
+                rest_value = orig.rest_value
+
+            memo = {id(orig): None}
+            if "uncertainty" not in kwargs and orig.uncertainty is not None:
+                kwargs["uncertainty"] = deepcopy(orig.uncertainty, memo)
+            if "mask" not in kwargs and orig.mask is not None:
+                kwargs["mask"] = deepcopy(orig.mask)
+            if "meta" not in kwargs and orig.meta is not None:
+                kwargs["meta"] = deepcopy(orig.meta)
+            if (
+                "extra_coords" not in kwargs
+                and orig.extra_coords is not None
+                and list(orig.extra_coords.keys())
+            ):
+                kwargs["extra_coords"] = deepcopy(orig.extra_coords)
+            if "unit" not in kwargs and orig.unit is not None:
+                kwargs["unit"] = orig.unit
+
+        self._spectral_axis_index = spectral_axis_index
+        # Might as well handle this right away
+        if spectral_axis_index is None and flux is not None:
+            if flux.ndim == 1:
+                self._spectral_axis_index = 0
+        elif flux is None:
+            self._spectral_axis_index = 0
 
         # Handle initializing from NDCube objects
         elif isinstance(flux, NDCube):
