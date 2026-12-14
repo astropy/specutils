@@ -193,10 +193,12 @@ def _compute_equivalent_width(spectrum, continuum=1, regions=None,
     # NOTE: uncertainty gets lost during unit translation, so we have to convert first
     ew = ew.to(spectrum.spectral_axis.unit)
     if line_flux.uncertainty is not None:
-        # continuum has no uncertainty, here we assume no uncertainty on the bin edges (dx) as well
-        # we need to add the line_flux uncertainties in quadrature for the sum above (which was
-        # summed over the length of dx)
-        ew.uncertainty = np.sqrt((line_flux.uncertainty.value**2)*len(dx)) * dx.unit
+        # ew = W * (1 - L / C), with W = sum(dx), L the integrated line flux and
+        # C the integrated continuum flux. Assuming no uncertainty on the
+        # continuum or the bin edges (dx), the uncertainty propagates as
+        # sigma_ew = W * sigma_L / |C|. Units are kept so that the flux units
+        # cancel, leaving a quantity in the spectral axis unit.
+        ew.uncertainty = (np.sum(dx) * line_flux.uncertainty / np.abs(cont_flux)).to(ew.unit)
     else:
         ew.uncertainty = None
 

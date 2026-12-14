@@ -5,7 +5,7 @@ import astropy.units as u
 from astropy.modeling import models
 from astropy.nddata import StdDevUncertainty
 from astropy.stats.funcs import gaussian_sigma_to_fwhm
-from astropy.tests.helper import quantity_allclose
+from astropy.tests.helper import assert_quantity_allclose, quantity_allclose
 from astropy.utils.exceptions import AstropyUserWarning
 
 from ..spectra import Spectrum, SpectralRegion
@@ -237,6 +237,54 @@ def test_equivalent_width_bin_edges(bin_specification):
     result = equivalent_width(spectrum, regions=SpectralRegion(750*u.AA, 1500*u.AA))
 
     assert quantity_allclose(result, expected, atol=1*u.AA)
+
+
+@pytest.mark.parametrize('flux_unit', [u.Jy, u.mJy])
+def test_equivalent_width_uncertainty_units(flux_unit):
+    """
+    Regression test for #1368: EW uncertainty must not depend on the flux unit.
+    """
+    wavelengths = [5000, 5001, 5002, 5003] * u.AA
+    flux = ([1.0, 0.7, 0.8, 1.0] * u.Jy).to(flux_unit)
+    sigma = ([0.1, 0.1, 0.1, 0.1] * u.Jy).to(flux_unit)
+    spectrum = Spectrum(spectral_axis=wavelengths, flux=flux,
+                        uncertainty=StdDevUncertainty(sigma))
+
+    result = equivalent_width(spectrum, continuum=1*u.Jy)
+
+    assert_quantity_allclose(result, 0.5*u.AA)
+    assert_quantity_allclose(result.uncertainty, 0.2*u.AA)
+
+
+def test_equivalent_width_uncertainty_nonuniform_bins():
+    wavelengths = [5000, 5001, 5003, 5006, 5010] * u.AA
+    flux = [1.0, 0.7, 0.6, 0.8, 1.0] * u.Jy
+    sigma = [0.1, 0.2, 0.1, 0.3, 0.1] * u.Jy
+    continuum = 2 * u.Jy
+    spectrum = Spectrum(spectral_axis=wavelengths, flux=flux,
+                        uncertainty=StdDevUncertainty(sigma))
+
+    result = equivalent_width(spectrum, continuum=continuum)
+
+    dx = np.abs(np.diff(spectrum.spectral_axis.bin_edges))
+    expected = np.sqrt(np.sum((dx * sigma)**2)) / continuum
+    assert_quantity_allclose(result.uncertainty, expected)
+
+
+def test_equivalent_width_uncertainty_frequency_axis():
+    frequencies = [10, 11, 13, 16] * u.GHz
+    flux = [1.0, 0.7, 0.6, 1.0] * u.Jy
+    sigma = [0.1, 0.2, 0.1, 0.3] * u.Jy
+    continuum = 2 * u.Jy
+    spectrum = Spectrum(spectral_axis=frequencies, flux=flux,
+                        uncertainty=StdDevUncertainty(sigma))
+
+    result = equivalent_width(spectrum, continuum=continuum)
+
+    dx = np.abs(np.diff(spectrum.spectral_axis.bin_edges))
+    expected = np.sqrt(np.sum((dx * sigma)**2)) / continuum
+    assert result.uncertainty.unit == u.GHz
+    assert_quantity_allclose(result.uncertainty, expected)
 
 
 def test_snr(simulated_spectra):

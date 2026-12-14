@@ -1,3 +1,12 @@
+2.5.1 (unreleased)
+------------------
+
+Bug Fixes
+^^^^^^^^^
+
+- Fixed the equivalent width uncertainty so that it accounts for the flux and
+  continuum units and non-uniform bin widths. [#1368]
+
 2.5.0 (2026-11-30)
 ------------------
 
