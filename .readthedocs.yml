@@ -7,6 +7,8 @@ build:
   jobs:
     post_checkout:
       - git fetch --shallow-since=2023-01-01  || true
+    pre_install:
+      - git update-index --assume-unchanged rtd_environment.yaml docs/conf.py
 
 conda:
   environment: docs/rtd_environment.yaml
