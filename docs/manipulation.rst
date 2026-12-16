@@ -141,6 +141,7 @@ Here's a set of simple examples showing each of the three types of resampling:
     First are the imports we will need as well as loading in the example data:
 
     >>> from astropy.io import fits
+    >>> from astropy.utils.data import download_file
     >>> from astropy import units as u
     >>> import numpy as np
     >>> from matplotlib import pyplot as plt

@@ -88,6 +88,7 @@ may have downloaded from some archive, or reduced from your own observations.
     We begin with some basic  imports:
 
     >>> from astropy.io import fits
+    >>> from astropy.utils.data import download_file
     >>> from astropy import units as u
     >>> import numpy as np
     >>> from matplotlib import pyplot as plt
