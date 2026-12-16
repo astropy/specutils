@@ -1,3 +1,12 @@
+2.5.1 (unreleased)
+------------------
+
+Bug Fixes
+^^^^^^^^^
+
+- Preserve the wavelength reference pixel when reading SDSS ``spSpec`` and
+  ``spPlate`` spectra, correcting a one-pixel shift in standard SDSS files. [#1366]
+
 2.5.0 (2026-11-30)
 ------------------
 

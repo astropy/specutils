@@ -223,7 +223,10 @@ def test_sdss_spspec(tmp_path):
         spec = Spectrum.read(response, format="SDSS-I/II spSpec")
         assert isinstance(spec, Spectrum)
         assert spec.flux.size > 0
-        assert (spec.wavelength[0] / u.AA).value == pytest.approx(3799.268615)
+        header = spec.meta['header']
+        pixels = np.arange(header['NAXIS1'])
+        expected = 10 ** (header['COEFF0'] + header['COEFF1'] * pixels) * u.AA
+        assert quantity_allclose(spec.wavelength, expected, rtol=1e-10)
 
     file_path = str(tmp_path / sp_pattern)
     with urllib.request.urlopen(url) as response:
@@ -322,6 +325,7 @@ def test_sdss_compressed(compress, tmp_path):
 def test_sdss_spplate(tmp_path):
     """Test loading of multi-object spectrum from SDSS `spPlate` format FITS file.
     """
+    plate_url = 'https://das.sdss.org/spectro/2d_26/0273/spPlate-0273-51957.fits'
     with urllib.request.urlopen('https://das.sdss.org/spectro/1d_26/0273/1d/spSpec-51957-0273-016.fit') as response:
         # Read reference spectrum from open file object
         with warnings.catch_warnings():
@@ -331,7 +335,7 @@ def test_sdss_spplate(tmp_path):
         assert spec.flux.size > 0
         specid = spec.meta['header']['FIBERID']
 
-    with urllib.request.urlopen('https://dr8.sdss.org/sas/dr8/sdss/spectro/redux/26/0273/spPlate-0273-51957.fits') as response:
+    with urllib.request.urlopen(plate_url) as response:
         # Read "plate" spectrum with 2D flux array from open file object
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', FITSFixedWarning)
@@ -343,7 +347,7 @@ def test_sdss_spplate(tmp_path):
         assert quantity_allclose(spec.flux, plate.flux[specid-1])
 
     file_path = str(tmp_path / 'spPlate-0273-51957.fits')
-    with urllib.request.urlopen('https://dr8.sdss.org/sas/dr8/sdss/spectro/redux/26/0273/spPlate-0273-51957.fits') as response:
+    with urllib.request.urlopen(plate_url) as response:
         with open(file_path , 'wb') as tmp_file:
             shutil.copyfileobj(response, tmp_file)
 
@@ -1544,8 +1548,10 @@ def test_spectrum_list_2dfgrs_multiple(remote_data_path):
         assert len(specs) == 2
 
 
-def test_sdss_wcs_handler():
+@pytest.mark.parametrize("reference_pixel", [0, 1, 3])
+def test_sdss_wcs_handler(reference_pixel):
     sdss_wcs = WCS(naxis=2)
+    sdss_wcs.wcs.crpix[0] = reference_pixel
     sdss_wcs.wcs.crval[0] = 3.57880000000000E+00
     sdss_wcs.wcs.cd = [[1.00000000000000E-04, 0], [0, 1]]
     sdss_wcs.wcs.cunit[0] = u.Unit('Angstrom')

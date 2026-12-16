@@ -53,6 +53,7 @@ def _sdss_wcs_to_log_wcs(old_wcs):
     ctype = "WAVE-LOG"
 
     w = WCS(naxis=1)
+    w.wcs.crpix[0] = old_wcs.wcs.crpix[0]
     w.wcs.crval[0] = crval
     w.wcs.cdelt[0] = cdelt
     w.wcs.ctype[0] = ctype
