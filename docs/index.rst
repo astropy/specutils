@@ -88,6 +88,7 @@ may have downloaded from some archive, or reduced from your own observations.
     We begin with some basic  imports:
 
     >>> from astropy.io import fits
+    >>> from astropy.utils.data import download_file
     >>> from astropy import units as u
     >>> import numpy as np
     >>> from matplotlib import pyplot as plt
@@ -98,7 +99,8 @@ may have downloaded from some archive, or reduced from your own observations.
 
     >>> filename = 'https://dr20.sdss.org/sas/dr20/spectro/sdss/redux/26/spectra/1323/spec-1323-52797-0012.fits'
     >>> # The spectrum is in the second HDU of this file.
-    >>> with fits.open(filename) as f:  # doctest: +IGNORE_OUTPUT +REMOTE_DATA
+    >>> local_path = download_file(filename, cache=True, timeout=90)  # doctest: +IGNORE_OUTPUT +REMOTE_DATA
+    >>> with fits.open(local_path) as f:  # doctest: +IGNORE_OUTPUT +REMOTE_DATA
     ...     specdata = f[1].data  # doctest: +REMOTE_DATA
 
     Then we re-format this dataset into astropy quantities, and create a
