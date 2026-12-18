@@ -609,6 +609,52 @@ def test_centroid_multiple_flux(simulated_spectra, analytic):
         assert np.allclose(centroid_spec.uncertainty.value, np.array([1.11040262e-04, 1.49617388e-04, 1.02730951e-04, 1.21124734e-04, 9.62905679e-05]))
 
 
+@pytest.mark.parametrize("width, factor", [(gaussian_sigma_width, 1),
+                                          (gaussian_fwhm, gaussian_sigma_to_fwhm)])
+@pytest.mark.parametrize("values", [[1., 2., 4., 2., 1.], [0., 2., 3., 1., 1.],
+                                    [-1., -2., -4., -2., -1.2]])
+def test_gaussian_width_uncertainty(width, factor, values):
+    # Compare against numerical sensitivities, including a centroid on a
+    # sample, a zero-flux bin and a continuum-subtracted absorption line.
+    x = np.arange(5.)
+    flux = np.array(values)
+    errors = np.linspace(0.01, 0.02, len(x))
+    spectrum = Spectrum(spectral_axis=x*u.GHz, flux=flux*u.Jy,
+                        uncertainty=StdDevUncertainty(errors*u.Jy))
+
+    def weighted_width(f):
+        center = np.average(x, weights=f)
+        return factor * np.sqrt(np.average((x - center)**2, weights=f))
+
+    step = 1.e-5
+    derivative = [(weighted_width(flux + df) - weighted_width(flux - df)) / (2 * step)
+                  for df in step * np.eye(len(x))]
+    expected = np.linalg.norm(derivative * errors) * u.GHz
+    assert quantity_allclose(width(spectrum).uncertainty, expected, rtol=1.e-8)
+
+
+def test_gaussian_width_uncertainty_batch():
+    # Another spectrum's noise must have no effect on the first row.
+    x = np.arange(5.) * u.GHz
+    flux = np.array([[1., 2., 4., 2., 1.2], [1., 3., 2., 1., 1.]]) * u.Jy
+    errors = np.array([[0.01] * 5, [0.1] * 5]) * u.Jy
+    spectra = Spectrum(spectral_axis=x, flux=flux, uncertainty=StdDevUncertainty(errors))
+    result = gaussian_sigma_width(spectra)
+    for i in range(2):
+        single = Spectrum(spectral_axis=x, flux=flux[i],
+                          uncertainty=StdDevUncertainty(errors[i]))
+        assert quantity_allclose(result.uncertainty[i],
+                                 gaussian_sigma_width(single).uncertainty, rtol=1.e-12)
+
+
+def test_gaussian_width_zero():
+    spectrum = Spectrum(spectral_axis=np.arange(3.)*u.GHz, flux=[0., 1., 0.]*u.Jy,
+                        uncertainty=StdDevUncertainty(np.ones(3)*u.Jy))
+    result = gaussian_sigma_width(spectrum)
+    assert result == 0 * u.GHz
+    assert np.isnan(result.uncertainty)
+
+
 @pytest.mark.parametrize("analytic", [True, False])
 def test_gaussian_sigma_width(analytic):
 
@@ -627,9 +673,9 @@ def test_gaussian_sigma_width(analytic):
 
     assert quantity_allclose(result, g1.stddev, atol=0.01*u.GHz)
     assert hasattr(result, 'uncertainty')
-    # NOTE: value has not been scientifically validated!
     if analytic:
-        assert quantity_allclose(result.uncertainty, 3.83737901e-05*u.GHz, rtol=5e-5)
+        # Independently calculated by central differences of the weighted width.
+        assert quantity_allclose(result.uncertainty, 3.668828664e-05*u.GHz, rtol=5e-5)
     else:
         assert quantity_allclose(result.uncertainty, 3.59036951e-05*u.GHz, rtol=5e-5)
 
@@ -654,9 +700,9 @@ def test_gaussian_sigma_width_masked(analytic):
 
     assert quantity_allclose(result, g1.stddev, atol=0.01*u.GHz)
     assert hasattr(result, 'uncertainty')
-    # NOTE: value has not been scientifically validated!
     if analytic:
-        assert quantity_allclose(result.uncertainty, 0.05245744*u.GHz, rtol=5e-5)
+        # Independently calculated by central differences of the weighted width.
+        assert quantity_allclose(result.uncertainty, 0.04968978544*u.GHz, rtol=5e-5)
     else:
         assert quantity_allclose(result.uncertainty, 0.04954785*u.GHz, rtol=5e-5)
 
@@ -753,9 +799,9 @@ def test_gaussian_fwhm(analytic):
     expected = g1.stddev * gaussian_sigma_to_fwhm
     assert quantity_allclose(result, expected, atol=0.01*u.GHz)
     assert hasattr(result, 'uncertainty')
-    # NOTE: value has not been scientifically validated!
     if analytic:
-        assert quantity_allclose(result.uncertainty, 9.03633701e-05*u.GHz, rtol=5e-5)
+        # Independently calculated by central differences of the weighted width.
+        assert quantity_allclose(result.uncertainty, 8.639431280e-05*u.GHz, rtol=5e-5)
     else:
         assert quantity_allclose(result.uncertainty, 8.45467409e-05*u.GHz, rtol=5e-5)
 
@@ -781,9 +827,9 @@ def test_gaussian_fwhm_masked(analytic):
     expected = g1.stddev * gaussian_sigma_to_fwhm
     assert quantity_allclose(result, expected, atol=0.01*u.GHz)
     assert hasattr(result, 'uncertainty')
-    # NOTE: value has not been scientifically validated!
     if analytic:
-        assert quantity_allclose(result.uncertainty, 0.12811291*u.GHz, rtol=5e-5)
+        # Independently calculated by central differences of the weighted width.
+        assert quantity_allclose(result.uncertainty, 0.1216386206*u.GHz, rtol=5e-5)
     else:
         assert quantity_allclose(result.uncertainty, 0.12131201*u.GHz, rtol=5e-5)
 

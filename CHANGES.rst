@@ -1,3 +1,13 @@
+2.5.1 (unreleased)
+------------------
+
+Bug Fixes
+^^^^^^^^^
+
+- Correct analytic uncertainties for ``gaussian_sigma_width`` and
+  ``gaussian_fwhm``, including zero-flux samples, samples at the centroid,
+  and batches of spectra. [#PR_NUMBER]
+
 2.5.0 (2026-11-30)
 ------------------
 

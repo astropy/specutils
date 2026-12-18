@@ -46,7 +46,9 @@ def gaussian_sigma_width(spectrum, regions=None, analytic=True):
     Notes
     -----
     The spectrum should be continuum subtracted before being passed to this
-    function.
+    function. The analytic uncertainty is a first-order estimate for
+    independent flux errors at fixed spectral coordinates. It is undefined
+    at zero width.
     """
     return computation_wrapper(_compute_gaussian_sigma_width, spectrum, regions,
                                analytic=analytic)
@@ -81,7 +83,9 @@ def gaussian_fwhm(spectrum, regions=None, analytic=True):
     Notes
     -----
     The spectrum should be continuum subtracted before being passed to this
-    function.
+    function. The analytic uncertainty is a first-order estimate for
+    independent flux errors at fixed spectral coordinates. It is undefined
+    at zero width.
     """
     return computation_wrapper(_compute_gaussian_fwhm, spectrum, regions,
                                analytic=analytic)
@@ -270,21 +274,14 @@ def _compute_gaussian_sigma_width(spectrum, regions=None, analytic=True):
     if analytic:
         sigma = np.sqrt(sigma2)
         if centroid_result.uncertainty is not None:
-            # NOTE: until/unless disp_uncert is supported, dx_uncert == centroid_result.uncertainty
-            disp_uncert = 0.0 * spectral_axis.unit
-            dx_uncert = np.sqrt(disp_uncert**2 + centroid_result.uncertainty**2)
-
-            # Uncertainty for each term in the numerator sum
-            num_term_uncerts = dx * dx * flux * np.sqrt(2*(dx_uncert/dx)**2 + (flux_uncert/flux)**2)
-            # uncertainty (squared) for the numerator, added in quadrature
-            num_uncertsq = np.sum(num_term_uncerts**2, axis=-1)
-            # uncertainty (squared) for the denomenator
-            denom_uncertsq = np.sum(flux_uncert**2)
-
-            sigma2_uncert = numerator/denom * np.sqrt(num_uncertsq * numerator**-2 +
-                                                      denom_uncertsq * denom**-2)
-
-            sigma.uncertainty = 0.5 * sigma2_uncert / sigma2 * sigma
+            # Differentiate the normalized second moment with respect to
+            # each flux. The centroid terms cancel because sum(flux * dx)
+            # is zero. Both numerator and denominator use the same flux.
+            diff = dx**2 - sigma2[..., np.newaxis]
+            terms = diff * (flux_uncert / denom[..., np.newaxis])
+            sigma2_uncert = np.sqrt(np.sum(terms**2, axis=-1))
+            scale = np.where(sigma == 0, np.nan * sigma.unit, sigma)
+            sigma.uncertainty = (sigma2_uncert / (2 * scale)).to(sigma.unit)
         else:
             sigma.uncertainty = None
     else:
