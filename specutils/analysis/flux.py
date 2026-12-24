@@ -72,7 +72,7 @@ def equivalent_width(spectrum, continuum=1, regions=None,
     spectrum : Spectrum
         The spectrum object overwhich the equivalent width will be calculated.
 
-    regions: `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
+    regions : `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
         Region within the spectrum to calculate the equivalent width. If
         regions is `None`, computation is performed over entire spectrum.
 

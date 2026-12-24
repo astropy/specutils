@@ -30,7 +30,7 @@ def gaussian_sigma_width(spectrum, regions=None, analytic=True):
     spectrum : `~specutils.spectra.spectrum.Spectrum`
         The spectrum object over which the width will be calculated.
 
-    regions: `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
+    regions : `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
         Region within the spectrum to calculate the gaussian sigma width. If
         regions is `None`, computation is performed over entire spectrum.
 
@@ -102,7 +102,7 @@ def fwhm(spectrum, regions=None):
     spectrum : `~specutils.spectra.spectrum.Spectrum`
         The spectrum object over which the width will be calculated.
 
-    regions: `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
+    regions : `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
         Region within the spectrum to calculate the FWHM value. If regions is
         `None`, computation is performed over entire spectrum.
 
@@ -133,7 +133,7 @@ def fwzi(spectrum, regions=None):
     spectrum : `~specutils.spectra.spectrum.Spectrum`
         The spectrum object over which the width will be calculated.
 
-    regions: `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
+    regions : `~specutils.SpectralRegion` or list of `~specutils.SpectralRegion`
         Region within the spectrum to calculate the FWZI value. If regions is
         `None`, computation is performed over entire spectrum.
 

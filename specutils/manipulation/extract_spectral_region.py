@@ -145,7 +145,7 @@ def extract_region(spectrum, region, return_single_spectrum=False, preserve_wcs=
     spectrum: `~specutils.Spectrum`
         The spectrum object from which the region will be extracted.
 
-    region: `~specutils.SpectralRegion`
+    region : `~specutils.SpectralRegion`
         The spectral region to extract from the original spectrum.
 
     return_single_spectrum: `bool`
@@ -315,7 +315,7 @@ def extract_bounding_spectral_region(spectrum, region):
     spectrum: `~specutils.Spectrum`
         The spectrum object from which the region will be extracted.
 
-    region: `~specutils.SpectralRegion`
+    region : `~specutils.SpectralRegion`
         The spectral region to extract from the original spectrum, comprised
         of one or more sub-regions.
 
