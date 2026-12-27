@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import os
 import shutil
 import urllib
@@ -16,6 +17,7 @@ from astropy.modeling import models
 from astropy.nddata import StdDevUncertainty, InverseVariance, VarianceUncertainty
 from astropy.tests.helper import quantity_allclose
 from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.data import conf as data_conf
 
 from numpy.testing import assert_allclose
 
@@ -1889,7 +1891,19 @@ class TestSAMI:
         {'id': "10802828", 'filename':"24433_spectrum_re_red.fits"},
     ])
     def test_sami_guess(self, remote_data_path):
-        spectra = SpectrumList.read(remote_data_path)
+        # The known SAMI fixtures contain highly compressible binned cubes.
+        # Astropy's decompression guard warns on their compression ratios,
+        # which becomes an error under the test suite's warning policy.
+        # Raise only the ratio limit for these compressed test files, keeping
+        # the absolute size limit and production defaults unchanged.
+        if (remote_data_path.endswith(".gz")
+                and hasattr(data_conf, "max_decompression_ratio")):
+            ratio_limit = data_conf.set_temp("max_decompression_ratio", 100)
+        else:
+            ratio_limit = nullcontext()
+
+        with ratio_limit:
+            spectra = SpectrumList.read(remote_data_path)
         assert len(spectra) == 1
 
         spec = spectra[0]
