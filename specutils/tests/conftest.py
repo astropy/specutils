@@ -3,8 +3,13 @@ import os
 import urllib
 
 
+def _idfn(val):
+    """Generate ID for human-readable test log."""
+    return val["filename"]
+
+
 remote_access = lambda argvals: pytest.mark.parametrize(
-    'remote_data_path', argvals, indirect=True, scope='function')
+    'remote_data_path', argvals, indirect=True, ids=_idfn, scope='function')
 
 
 @pytest.fixture(scope='module')

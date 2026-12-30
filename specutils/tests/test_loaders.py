@@ -1,9 +1,12 @@
+import io
 import os
 import shutil
 import urllib
 import warnings
+from contextlib import nullcontext
 
 import pytest
+import astropy
 import astropy.units as u
 import numpy as np
 from astropy.io import fits
@@ -15,8 +18,9 @@ from astropy.io.registry import IORegistryError
 from astropy.modeling import models
 from astropy.nddata import StdDevUncertainty, InverseVariance, VarianceUncertainty
 from astropy.tests.helper import quantity_allclose
+from astropy.utils import minversion
+from astropy.utils.data import conf as data_conf
 from astropy.utils.exceptions import AstropyUserWarning
-
 from numpy.testing import assert_allclose
 
 from .conftest import remote_access
@@ -41,6 +45,8 @@ else:
     HAS_LZMA = True
 
 EBOSS_SPECTRUM_URL = 'https://dr16.sdss.org/sas/dr16/eboss/spectro/redux/v5_13_0/spectra/lite/4055/spec-4055-55359-0596.fits'
+
+ASTROPY_LT_8_1 = not minversion(astropy, "8.1rc1")
 
 
 def test_get_loaders_by_extension():
@@ -159,7 +165,7 @@ def test_hst_stis_multi(remote_data_path):
 @pytest.mark.remote_data
 def test_manga_cube():
     url = 'https://dr17.sdss.org/sas/dr17/manga/spectro/redux/v3_1_1/8485/stack/manga-8485-1901-LOGCUBE.fits.gz'
-    spec = Spectrum.read(url, format='MaNGA cube')
+    spec = Spectrum.read(url, format='MaNGA cube', timeout=90)
 
     assert isinstance(spec, Spectrum)
     assert spec.flux.size > 0
@@ -1345,7 +1351,7 @@ def test_muscles_loader():
     """
     url = ("https://archive.stsci.edu/missions/hlsp/muscles/v22/gj1214/"
            "hlsp_muscles_multi_multi_gj1214_broadband_v22_const-res-sed.fits")
-    spec = Spectrum.read(url)
+    spec = Spectrum.read(url, timeout=90)
 
     assert isinstance(spec, Spectrum)
     assert len(spec.flux) == len(spec.spectral_axis) > 50000
@@ -1866,15 +1872,14 @@ def test_jwst_niriss_c1d_v1_2_3(remote_data_path):
 
 
 class TestSAMI:
+    def test_sami_in_options(self):
+        buff = io.StringIO()
+        SpectrumList.read.list_formats(buff)
+        buff.seek(0)
+        x = "".join(buff.readlines())
+        assert "SAMI-1d-spec" in x and "SAMI-cube" in x
+
     @remote_access([
-        {'id': "10802828", 'filename':"24433_A_adaptive_blue.fits.gz"},
-        {'id': "10802828", 'filename':"24433_A_adaptive_red.fits.gz"},
-        {'id': "10802828", 'filename':"24433_A_annular_blue.fits.gz"},
-        {'id': "10802828", 'filename':"24433_A_annular_red.fits.gz"},
-        {'id': "10802828", 'filename':"24433_A_cube_blue.fits.gz"},
-        {'id': "10802828", 'filename':"24433_A_cube_red.fits.gz"},
-        {'id': "10802828", 'filename':"24433_adaptive_blue.fits.gz"},
-        {'id': "10802828", 'filename':"24433_adaptive_red.fits.gz"},
         {'id': "10802828", 'filename':"24433_spectrum_1-4-arcsec_blue.fits"},
         {'id': "10802828", 'filename':"24433_spectrum_1-4-arcsec_red.fits"},
         {'id': "10802828", 'filename':"24433_spectrum_2-arcsec_blue.fits"},
@@ -1888,8 +1893,32 @@ class TestSAMI:
         {'id': "10802828", 'filename':"24433_spectrum_re_blue.fits"},
         {'id': "10802828", 'filename':"24433_spectrum_re_red.fits"},
     ])
-    def test_sami_guess(self, remote_data_path):
+    def test_sami_guess_normal(self, remote_data_path):
         spectra = SpectrumList.read(remote_data_path)
+        self._do_compare(spectra)
+
+    @remote_access([
+        {'id': "10802828", 'filename':"24433_A_adaptive_blue.fits.gz"},
+        {'id': "10802828", 'filename':"24433_A_adaptive_red.fits.gz"},
+        {'id': "10802828", 'filename':"24433_A_annular_blue.fits.gz"},
+        {'id': "10802828", 'filename':"24433_A_annular_red.fits.gz"},
+        {'id': "10802828", 'filename':"24433_A_cube_blue.fits.gz"},
+        {'id': "10802828", 'filename':"24433_A_cube_red.fits.gz"},
+        {'id': "10802828", 'filename':"24433_adaptive_blue.fits.gz"},
+        {'id': "10802828", 'filename':"24433_adaptive_red.fits.gz"},
+    ])
+    def test_sami_guess_compressed(self, remote_data_path):
+        if ASTROPY_LT_8_1:
+            ctx = nullcontext()
+        else:
+            ctx = data_conf.set_temp("max_decompression_ratio", 0)
+
+        with ctx:
+            spectra = SpectrumList.read(remote_data_path)
+
+        self._do_compare(spectra)
+
+    def _do_compare(self, spectra):
         assert len(spectra) == 1
 
         spec = spectra[0]
