@@ -165,7 +165,7 @@ def test_hst_stis_multi(remote_data_path):
 @pytest.mark.remote_data
 def test_manga_cube():
     url = 'https://dr17.sdss.org/sas/dr17/manga/spectro/redux/v3_1_1/8485/stack/manga-8485-1901-LOGCUBE.fits.gz'
-    spec = Spectrum.read(url, format='MaNGA cube')
+    spec = Spectrum.read(url, format='MaNGA cube', timeout=90)
 
     assert isinstance(spec, Spectrum)
     assert spec.flux.size > 0
@@ -1351,7 +1351,7 @@ def test_muscles_loader():
     """
     url = ("https://archive.stsci.edu/missions/hlsp/muscles/v22/gj1214/"
            "hlsp_muscles_multi_multi_gj1214_broadband_v22_const-res-sed.fits")
-    spec = Spectrum.read(url)
+    spec = Spectrum.read(url, timeout=90)
 
     assert isinstance(spec, Spectrum)
     assert len(spec.flux) == len(spec.spectral_axis) > 50000
