@@ -102,6 +102,17 @@ this will often be :func:`astropy.io.fits.open`.
 More information on creating custom loaders for formats not covered
 by the above list can be found in the :doc:`custom loading </custom_loading>` page.
 
+Compressed FITS files
+~~~~~~~~~~~~~~~~~~~~~
+
+When reading large or highly compressed FITS spectra, if you are using
+``astropy`` v8.1 or later, you might see warnings about
+"max_decompressed_size" or "max_decompression_ratio" that are meant
+to prevent decompression bomb. If you trust the data files, you
+can follow the prompts to mitigate such warnings, which would turn
+into errors in a future ``astropy`` release; otherwise, please
+contact your data provider.
+
 Writing to a File
 -----------------
 
